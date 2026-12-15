@@ -1,2 +1,6 @@
 commit: 696ad4004a0894d9ce9a00bc2130bdbbfe074314
 subject: chore(publish): write HEAD commit hash and subject to head.txt
+
+previous: 20261126_0146 (1251247)
+commits since previous build: 1
+- 696ad40 2026-11-26 [unclesnote] chore(publish): write HEAD commit hash and subject to head.txt

@@ -88,7 +88,7 @@ All items below apply **only on Linux**. **Windows** keeps upstream behaviour un
 
 | Area | Parent (`Deon-Berlin/CefGlue`) | This Fork |
 | --- | --- | --- |
-| Local NuGet build | CI publish to NuGet.org | `./publish.sh` cleans root `Nuget/output/*.nupkg`, packs all 5 `CefGlue.Next.*` packages into `Nuget/output/<YYYYMMDD>_<HHMM>/`, and writes `head.txt` (HEAD commit hash & subject) |
+| Local NuGet build | CI publish to NuGet.org | `./publish.sh` cleans root `Nuget/output/*.nupkg`, packs all 5 `CefGlue.Next.*` packages into `Nuget/output/<YYYYMMDD>_<HHMM>/`, and writes `head.txt` (HEAD commit and all commits since the previous build) |
 | Demo & IDE workflow | Single-browser demo | `./run_demo.sh` (Win/Linux x64), `.vscode/` (`tasks.json`, `launch.json`, `settings.json`), and Main (Reddit) / Google / Amazon multi-webview `IsVisible` switcher in `CefGlue.Demo.Avalonia` |
 | `.gitignore` | Ignores `NuGet/output/` and `*.nupkg` | Allows packages one level under `Nuget/output/*/*.nupkg` and ignores `GPUCache/` and `DawnCache/` |
 

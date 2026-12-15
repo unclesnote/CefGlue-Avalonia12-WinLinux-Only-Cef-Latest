@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds all Avalonia/WinLinux CefGlue.Next NuGet packages and saves them into
-# Nuget/output/<YYYYMMDD>_<HHMM>/ without renaming the .nupkg files.
+# Nuget/output/<YYYYMMDD>_<HHMM>/ without renaming the .nupkg files. head.txt in that
+# folder lists the commits since the previous build.
 #
 #   ./publish.sh                      # Release
 #   CONFIGURATION=Debug ./publish.sh
@@ -36,6 +37,34 @@ PACKAGE_IDS=(
     "CefGlue.Next.Avalonia"
 )
 
+# write_head <release dir> <commit> <previous build name> <previous commit, or empty>
+write_head() {
+    local git=(git -C "$ROOT_DIR")
+    {
+        "${git[@]}" log -1 --format='commit: %H%nsubject: %s' "$2"
+        echo
+        if [[ -n "$4" ]] && "${git[@]}" merge-base --is-ancestor "$4" "$2" 2>/dev/null; then
+            echo "previous: $3 ($("${git[@]}" rev-parse --short "$4"))"
+            echo "commits since previous build: $("${git[@]}" rev-list --count --no-merges "$4..$2")"
+            "${git[@]}" log --no-merges --date=short --format='- %h %ad [%an] %s' "$4..$2"
+        else
+            echo "previous: none found in the history of this commit"
+        fi
+    } > "$1/head.txt"
+}
+
+# The newest earlier release folder. Names sort by date.
+PREVIOUS_DIR=""
+for file in "$OUTPUT_DIR"/*/head.txt; do
+    if [[ -f "$file" && "$(dirname "$file")" != "$RELEASE_DIR" ]]; then
+        PREVIOUS_DIR="$(dirname "$file")"
+    fi
+done
+PREVIOUS_COMMIT=""
+if [[ -n "$PREVIOUS_DIR" ]]; then
+    PREVIOUS_COMMIT="$(sed -n 's/^commit: //p' "$PREVIOUS_DIR/head.txt" | tr -d '\r')"
+fi
+
 echo "Packing: Configuration=$CONFIGURATION, Version=$VERSION -> $RELEASE_DIR"
 
 # Remove any .nupkg files directly under Nuget/output before building (timestamped subfolders are kept).
@@ -60,13 +89,8 @@ for id in "${PACKAGE_IDS[@]}"; do
     FINAL_PACKAGES+=("$dst")
 done
 
-HEAD_HASH="$(git -C "$ROOT_DIR" rev-parse HEAD 2>/dev/null || echo "unknown")"
-HEAD_SUBJECT="$(git -C "$ROOT_DIR" log -1 --pretty=%s 2>/dev/null || echo "unknown")"
 HEAD_FILE="$RELEASE_DIR/head.txt"
-cat > "$HEAD_FILE" <<EOF
-commit: $HEAD_HASH
-subject: $HEAD_SUBJECT
-EOF
+write_head "$RELEASE_DIR" HEAD "$(basename "$PREVIOUS_DIR")" "$PREVIOUS_COMMIT"
 
 echo "Packages ($RELEASE_DIR):"
 ls -lh "${FINAL_PACKAGES[@]}" "$HEAD_FILE"

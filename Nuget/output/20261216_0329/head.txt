@@ -1,2 +1,18 @@
 commit: e2caeda9bb8f15b95b49477f504abd458d473d31
 subject: docs: add media transcoding guide with diagrams
+
+previous: 20261126_0156 (696ad40)
+commits since previous build: 13
+- e2caeda 2026-12-16 [unclesnote] docs: add media transcoding guide with diagrams
+- 63d1ddc 2026-12-16 [unclesnote] feat(demo-avalonia): enable video transcoding and add FFmpeg download scripts
+- d2bb085 2026-12-16 [unclesnote] feat(common)!: transcode H.264 HLS video and unify media transcoding
+- 67da38b 2026-12-16 [unclesnote] test(events): tolerate repeated browser events
+- 286f3f7 2026-12-16 [unclesnote] fix(common): cancel the crash pipe listener during partial reports
+- f49a08f 2026-12-16 [unclesnote] chore(nuget): limit package tracking to one level under Nuget/output
+- 7761524 2026-12-16 [unclesnote] fix(demo-avalonia): restore runtime assets before clean builds
+- 30d5c9e 2026-12-16 [unclesnote] docs: explain CEF codec support and audio transcoding on Windows and Linux
+- 16a0c56 2026-12-16 [unclesnote] feat(demo-avalonia): enable audio transcoding at startup
+- 4993215 2026-12-16 [unclesnote] test(common): cover audio transcoding backends and browser playback
+- 1ba0e18 2026-12-16 [unclesnote] feat(common): add opt-in AAC and HLS audio transcoding for Windows and Linux
+- c00dfb2 2026-11-26 [unclesnote] docs: document RuntimeStyle API and recent fork updates in README
+- f37dc2c 2026-11-26 [unclesnote] chore(nuget): update built 156.8078.80 packages to 20261126_0156

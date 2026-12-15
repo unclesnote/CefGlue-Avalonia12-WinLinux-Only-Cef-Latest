@@ -1,2 +1,9 @@
 commit: ba2d10d56a4f111ef50f99dc122fe3c71f929204
 subject: chore(nuget): restore the 20261126_0156 packages
+
+previous: 20261216_0329 (e2caeda)
+commits since previous build: 4
+- ba2d10d 2026-12-16 [unclesnote] chore(nuget): restore the 20261126_0156 packages
+- 29ce97c 2026-12-14 [Daniel Bitterlich] fix(input): correct CEF 158 event defaults and expose the DOM key helpers
+- 8b32eb2 2026-12-14 [Daniel Bitterlich] build(cef): upgrade to 158.0.7 and bind the unified input API
+- 22b15cd 2026-12-16 [unclesnote] chore(nuget): update built 156.8078.80 packages to 20261216_0329
