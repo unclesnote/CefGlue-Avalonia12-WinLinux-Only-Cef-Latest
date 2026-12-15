@@ -1,68 +1,56 @@
 using System;
-using System.IO;
 using System.IO.Pipes;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Xilium.CefGlue.Common.Shared.RendererProcessCommunication
 {
-    internal class PipeServer : IDisposable
+    internal sealed class PipeServer : IDisposable
     {
         private const int MaxErrorsAllowed = 5;
-
-        private CancellationTokenSource _cancellationTokenSource = new CancellationTokenSource();
+        private readonly CancellationTokenSource _shutdown = new();
+        private int _disposed;
 
         public event Action<string> MessageReceived;
+        internal Task Completion { get; }
 
         public PipeServer(string pipeName)
         {
-            Task.Run(async () =>
-            {
-                var errorCount = 0;
-                while (!_cancellationTokenSource.IsCancellationRequested)
-                {
-                    try
-                    {
-                        using (var serverPipe = new NamedPipeServerStream(pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
-                        {
-                            await serverPipe.WaitForConnectionAsync(_cancellationTokenSource.Token);
-                            HandleClientConnected(serverPipe);
-                        }
-                    }
-                    catch
-                    {
-                        errorCount++;
-                        if (errorCount > MaxErrorsAllowed)
-                        {
-                            break;
-                        }
-                    }
-                }
+            var token = _shutdown.Token;
+            Completion = Task.Run(() => ListenAsync(pipeName, token));
+        }
 
-                var cancellationTokenSource = _cancellationTokenSource;
-                _cancellationTokenSource = null;
-                cancellationTokenSource.Dispose();
-            });
+        private async Task ListenAsync(string pipeName, CancellationToken token)
+        {
+            var errorCount = 0;
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.In, 1,
+                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                    await pipe.WaitForConnectionAsync(token).ConfigureAwait(false);
+                    // A renderer can disappear after sending only part of a crash report.
+                    var message = await new PipeStream(pipe).ReadStringAsync(token).ConfigureAwait(false);
+                    MessageReceived?.Invoke(message);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch
+                {
+                    if (++errorCount > MaxErrorsAllowed) return;
+                }
+            }
         }
 
         public void Dispose()
         {
-            _cancellationTokenSource?.Cancel();
-            // release the MessageReceived handlers to prevent any possible memory leak
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
             MessageReceived = null;
-        }
-
-        private void HandleClientConnected(Stream pipe)
-        {
-            var messageReceivedHandler = MessageReceived;
-            if (messageReceivedHandler == null)
-            {
-                return;
-            }
-
-            var stream = new PipeStream(pipe);
-            var message = stream.ReadString();
-            messageReceivedHandler(message);
+            _shutdown.Cancel();
+            _shutdown.Dispose();
         }
     }
 }
