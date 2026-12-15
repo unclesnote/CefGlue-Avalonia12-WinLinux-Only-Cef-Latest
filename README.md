@@ -2,34 +2,6 @@
 
 A fork of [`Deon-Berlin/CefGlue`](https://github.com/Deon-Berlin/CefGlue) focused strictly on **Avalonia 12** on **Windows and Linux x64**.
 
-## Optional AAC and HLS video playback
-
-**[Setup, options, diagrams and troubleshooting (Korean)](docs/unclesnote/media-transcoding-guide.md)** · [C# examples 1–7](docs/unclesnote/media-transcoding-guide.md#examples) · [Design background (Korean)](docs/unclesnote/media-transcoding-design.md)
-
-Both switches default to **off** in the library. The demo enables both. Set these options before creating the first browser. For audio only, leave `Video.Enabled` off.
-
-```csharp
-using Xilium.CefGlue.Common;
-
-CefRuntimeLoader.MediaTranscode.Audio.Enabled = true;
-CefRuntimeLoader.MediaTranscode.Video.Enabled = true;
-```
-
-Open the page normally. For example, at [k-iradio](https://k-iradio.dhal.kr/) select **KBS 1라디오**, then **보이는 라디오** during a video broadcast. Playback uses the page's audio and video controls.
-
-| Platform | AAC audio | H.264 + AAC HLS video |
-| --- | --- | --- |
-| Windows x64 | Media Foundation → FFmpeg | Media Foundation → FFmpeg |
-| Linux x64 | GStreamer → FFmpeg | GStreamer → FFmpeg |
-
-**Windows** uses Media Foundation for both audio and video. For HLS video, it decodes H.264 and AAC into NV12 and PCM and sends them to the page as a live `MediaStream`. This requires a supported MPEG-TS source and decoders on Windows and the frame APIs in CEF (normally HTTPS or localhost). If unavailable, the default policy falls back to FFmpeg for WebM. `OsCodecOnly` disables this fallback. Windows never probes or launches GStreamer.
-
-**Linux** tries GStreamer first under the default `OsCodecThenFfmpeg` policy. Video needs `gstreamer1.0-plugins-bad` (`sudo apt install gstreamer1.0-plugins-bad`, then restart the app). Missing plugins trigger automatic FFmpeg fallback for the affected stream. Audio and video can use different backends. Switching backends is possible only before the response starts.
-
-FFmpeg is a separate executable. Install it on Ubuntu with `sudo apt install ffmpeg`, put `ffmpeg.exe` on the Windows app's `PATH`, or [configure an app-local executable](docs/unclesnote/media-transcoding-guide.md#ffmpeg). For the Avalonia demo, `./download_ffmpeg.sh` (Linux x64) or `download_ffmpeg.bat` (Windows x64) saves a local copy to the repository root, and the next demo build picks it up. Run the demo with `./run_demo.sh`.
-
-Video targets unencrypted HTTP(S) `.m3u8` or `.m3u` playlists with H.264 and AAC together in MPEG-TS segments. Direct MP4, fragmented MP4, separate audio playlists and DRM are outside this path. The default `Balanced` profile caps output at 854×480 and 24 fps, with one video transcode across all views. Use `VideoQuality.Eco` for 15 fps at the same size. See [all options and defaults](docs/unclesnote/media-transcoding-guide.md#options).
-
 ## Direction & Upstream Dependency
 
 - **Target scope**: .NET 10 + Avalonia 12 on **Windows x64** and **Linux x64** only. macOS, WPF, and ARM64 are out of scope (upstream code is left untouched in the tree to avoid merge conflicts).
@@ -53,17 +25,34 @@ Baseline: `Deon-Berlin/CefGlue` `main` (`f183183`, CEF 158.0.7).
 
 #### `CefRuntimeLoader.MediaTranscode`
 
-Plays AAC radio and H.264 live video (HLS) that official CEF builds cannot decode. Both are off by default. Verified on Linux; not yet tried on a Windows PC.
+Plays AAC radio and H.264 live video (HLS) that official CEF builds cannot decode. Both are off by default; set them before creating the first browser. Verified on Linux; not yet tried on a Windows PC.
 
 ```csharp
+using Xilium.CefGlue.Common;
+using Xilium.CefGlue.Common.MediaTranscoding;
+
 CefRuntimeLoader.MediaTranscode.Audio.Enabled = true;                 // AAC radio
 CefRuntimeLoader.MediaTranscode.Video.Enabled = true;                 // H.264 video with its sound
 CefRuntimeLoader.MediaTranscode.Video.Quality = VideoQuality.Eco;     // Low, Eco, Balanced (default), High, Original
 CefRuntimeLoader.MediaTranscode.Video.MaxConcurrentStreams = 2;       // default: 1
-CefRuntimeLoader.MediaTranscode.Preference = MediaBackendPreference.OsCodecOnly; // default: OS codecs, then FFmpeg
+CefRuntimeLoader.MediaTranscode.Preference = MediaBackendPreference.OsCodecThenFfmpeg; // default; OsCodecOnly disables FFmpeg
+
+// FFmpeg next to the app. Without this, only the PATH is searched.
+CefRuntimeLoader.MediaTranscode.FfmpegSource = FfmpegBinarySource.FromFilePath(
+    Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg"));
 ```
 
-`FfmpegSource` sets where FFmpeg comes from, and `CustomBackends` adds your own converter. See [all options](docs/unclesnote/media-transcoding-guide.md#options).
+**Fallback:** FFmpeg is used only if the OS codec is missing or fails before playback starts. It is optional: run `./download_ffmpeg.sh` (Linux) or `download_ffmpeg.bat` (Windows), then rebuild the demo. In your own app, copy the downloaded file to the output folder and set `FfmpegSource` as above.
+
+| Platform | First | Fallback | Install for the first choice |
+| --- | --- | --- | --- |
+| Windows | Media Foundation | FFmpeg | Built in (Windows N needs the Media Feature Pack) |
+| Ubuntu: radio | GStreamer | FFmpeg | `sudo apt install gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav` |
+| Ubuntu: video | GStreamer | FFmpeg | The above and `sudo apt install gstreamer1.0-plugins-bad` |
+
+Restart the app after installing packages.
+
+See the [guide (Korean)](docs/unclesnote/media-transcoding-guide.md) for setup, all options, diagrams and troubleshooting, and the [design background (Korean)](docs/unclesnote/media-transcoding-design.md).
 
 #### `RuntimeStyle` ([`2c29c63`](https://github.com/unclesnote/CefGlue-Avalonia12-WinLinux-Only-Cef-Latest/commit/2c29c63))
 
