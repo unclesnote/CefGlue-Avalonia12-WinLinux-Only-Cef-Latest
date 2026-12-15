@@ -38,6 +38,8 @@
     
   <ItemGroup>
     <Compile Include="..\CefGlue.Demo.WPF\StackDebug.cs" Link="StackDebug.cs" />
+    <!-- Optional local FFmpeg at the repo root (git-ignored). The wildcard matches nothing when it is absent. -->
+    <None Include="..\ffmpeg*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

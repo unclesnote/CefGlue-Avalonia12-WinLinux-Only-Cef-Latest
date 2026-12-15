@@ -46,3 +46,7 @@ LocalPackages
 # CEF runtime caches
 GPUCache/
 DawnCache/
+
+# Local FFmpeg binary
+/ffmpeg
+/ffmpeg.exe
