@@ -39,7 +39,7 @@ CefGlue.Interop.Gen/Classes.Handlers.tmpl/
 CefGlue.Interop.Gen/Classes.Proxies.tmpl/
 **/.DS_Store
 *.nupkg
-!Nuget/output/**/*.nupkg
+!Nuget/output/*/*.nupkg
 CefRuntime/redist
 LocalPackages
 
