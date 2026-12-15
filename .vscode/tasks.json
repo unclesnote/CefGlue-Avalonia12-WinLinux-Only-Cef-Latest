@@ -53,26 +53,6 @@
         "-c",
         "Debug"
       ],
-      "linux": {
-        "args": [
-          "clean",
-          "${workspaceFolder}/CefGlue.Demo.Avalonia/CefGlue.Demo.Avalonia.csproj",
-          "-c",
-          "Debug",
-          "-r",
-          "linux-x64"
-        ]
-      },
-      "windows": {
-        "args": [
-          "clean",
-          "${workspaceFolder}/CefGlue.Demo.Avalonia/CefGlue.Demo.Avalonia.csproj",
-          "-c",
-          "Debug",
-          "-r",
-          "win-x64"
-        ]
-      },
       "problemMatcher": []
     },
     {

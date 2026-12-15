@@ -54,9 +54,10 @@ fi
 
 if [[ "$DO_CLEAN_BUILD" -eq 1 ]]; then
     echo "Cleaning and building $DEMO_PROJECT ($CONFIGURATION, $RID)..."
+    dotnet restore "$DEMO_PROJECT" -r "$RID"
     dotnet clean "$DEMO_PROJECT" -c "$CONFIGURATION" -r "$RID"
     rm -rf "$OUT_DIR"
-    dotnet build "$DEMO_PROJECT" -c "$CONFIGURATION" -r "$RID"
+    dotnet build "$DEMO_PROJECT" -c "$CONFIGURATION" -r "$RID" --no-restore
 fi
 
 if [[ ! -f "$DEMO_BIN" ]]; then
