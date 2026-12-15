@@ -30,6 +30,7 @@ namespace Xilium.CefGlue.Demo.Avalonia
             Console.WriteLine($"[Avalonia] CEF logs: {logPath}");
 
             AppDomain.CurrentDomain.ProcessExit += delegate { Cleanup(cachePath); };
+            CefRuntimeLoader.AudioTranscode.Enabled = true;
             AppBuilder.Configure<App>()
                 .UsePlatformDetect()
                 .With(new Win32PlatformOptions())
