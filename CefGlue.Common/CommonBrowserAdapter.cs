@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Xilium.CefGlue.Common.Events;
 using Xilium.CefGlue.Common.Handlers;
@@ -81,6 +82,8 @@ namespace Xilium.CefGlue.Common
                 _disposeLock = null;
             }
 
+            StopBrowserServices();
+
             if (_logger.IsInfoEnabled)
             {
                 _logger.Info($"Browser adapter disposed (Id:{GetHashCode()}");
@@ -106,6 +109,14 @@ namespace Xilium.CefGlue.Common
                 InnerDispose();
                 GC.SuppressFinalize(this);
             }
+        }
+
+        // DoClose may be skipped if the native view has already gone away. The
+        // pipe listener otherwise roots the browser through MessageReceived.
+        private void StopBrowserServices()
+        {
+            _cefClient?.Media?.Dispose();
+            Interlocked.Exchange(ref _crashServerPipe, null)?.Dispose();
         }
 
         protected virtual void InnerDispose() { }
@@ -373,7 +384,7 @@ namespace Xilium.CefGlue.Common
                 // send the name of the crash (side) pipe to the render process
                 _crashServerPipeName = Guid.NewGuid().ToString();
                 extraInfo.SetString(Constants.CrashPipeNameKey, _crashServerPipeName);
-                AudioTranscoding.AudioTranscodeService.ConfigureBrowserExtraInfo(extraInfo);
+                cefClient.Media?.ConfigureBrowserExtraInfo(extraInfo);
 
                 // This is the first time the window is being rendered, so create it.
                 CefBrowserHost.CreateBrowser(windowInfo, cefClient, Settings, "", extraInfo, RequestContext);
@@ -512,11 +523,18 @@ namespace Xilium.CefGlue.Common
             WithErrorHandling((nameof(OnBrowserCreated)), () =>
             {
                 _browser = browser;
-                _crashServerPipe = new PipeServer(_crashServerPipeName);
-                _crashServerPipe.MessageReceived += OnChildProcessCrashed;
-
                 var browserHost = browser.GetHost();
                 BrowserHost = browserHost;
+                var pipe = new PipeServer(_crashServerPipeName);
+                pipe.MessageReceived += OnChildProcessCrashed;
+                Interlocked.Exchange(ref _crashServerPipe, pipe)?.Dispose();
+                if (Volatile.Read(ref _disposeLock) == null)
+                {
+                    // Creation was in flight when the control was disposed.
+                    StopBrowserServices();
+                    browserHost.CloseBrowser(true);
+                    return;
+                }
 
                 if (!ShowDownloadBubble)
                 {
@@ -591,11 +609,11 @@ namespace Xilium.CefGlue.Common
 
         protected void Cleanup(CefBrowser browser)
         {
-            _crashServerPipe?.Dispose();
+            StopBrowserServices();
 
             browser.Dispose();
 
-            _javascriptExecutionEngine.Dispose();
+            _javascriptExecutionEngine?.Dispose();
             _objectRegistry.Dispose();
 
             BrowserHost = null;
@@ -617,6 +635,7 @@ namespace Xilium.CefGlue.Common
         {
             WithErrorHandling((nameof(ICefBrowserHost.HandleBrowserDestroyed)), () =>
             {
+                if (!browser.IsPopup && _browser != null) Cleanup(browser);
                 _objectMethodDispatcher = null;
             });
         }
@@ -688,6 +707,8 @@ namespace Xilium.CefGlue.Common
 
         void ICefBrowserHost.HandleLoadStart(CefBrowser browser, CefFrame frame, CefTransitionType transitionType)
         {
+            // A cached document can outlive navigation without cancelling its media requests.
+            if (_cefClient?.Media is { } media && frame.IsMain && !browser.IsPopup) media.ResetDocument();
             LoadStart?.Invoke(_eventsEmitter, new LoadStartEventArgs(frame));
         }
 

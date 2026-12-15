@@ -2,14 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Xilium.CefGlue.Common.Handlers;
+using Xilium.CefGlue.Common.MediaTranscoding;
 using Xilium.CefGlue.Common.Platform;
 using Xilium.CefGlue.Common.Shared;
 
 namespace Xilium.CefGlue.Common
 {
-    public static partial class CefRuntimeLoader
+    public static class CefRuntimeLoader
     {
         private static Action<BrowserProcessHandler> _delayedInitialization;
+
+        /// <summary>Configure once before creating any browsers. Both media kinds default to disabled.</summary>
+        public static MediaTranscodeOptions MediaTranscode
+        {
+            get;
+            set => field = value ?? throw new ArgumentNullException(nameof(value));
+        } = new();
 
         public static void Initialize(CefSettings settings = null, KeyValuePair<string, string>[] flags = null, CustomScheme[] customSchemes = null)
         {

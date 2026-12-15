@@ -5,6 +5,7 @@ using CefGlue.Tests.CustomSchemes;
 using CefGlue.Tests.Helpers;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -62,7 +63,9 @@ namespace CefGlue.Tests
                 RootCachePath = RootCachePath
             };
 
-            CefRuntimeLoader.Initialize(settings: settings, customSchemes: new[] {
+            // Scripted playback has no user gesture, which Chromium otherwise requires for audio.
+            var flags = new[] { KeyValuePair.Create("autoplay-policy", "no-user-gesture-required") };
+            CefRuntimeLoader.Initialize(settings: settings, flags: flags, customSchemes: new[] {
                 new CustomScheme()
                 {
                     SchemeName = CustomSchemeHandlerFactory.SchemeName,

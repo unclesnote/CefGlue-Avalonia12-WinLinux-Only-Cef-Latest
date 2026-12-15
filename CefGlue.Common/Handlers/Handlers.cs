@@ -146,8 +146,41 @@
         }
     }
 
-    public partial class RequestHandler : CefRequestHandler
+    public class RequestHandler : CefRequestHandler
     {
+        internal CefResourceRequestHandler HandleGetResourceRequestHandler(CefBrowser browser, CefFrame frame, CefRequest request, bool isNavigation, bool isDownload, string requestInitiator, ref bool disableDefaultHandling)
+            => GetResourceRequestHandler(browser, frame, request, isNavigation, isDownload, requestInitiator, ref disableDefaultHandling);
+
+        internal bool HandleOnBeforeBrowse(CefBrowser browser, CefFrame frame, CefRequest request, bool userGesture, bool isRedirect)
+            => OnBeforeBrowse(browser, frame, request, userGesture, isRedirect);
+
+        internal bool HandleOnOpenUrlFromTab(CefBrowser browser, CefFrame frame, string targetUrl, CefWindowOpenDisposition targetDisposition, bool userGesture)
+            => OnOpenUrlFromTab(browser, frame, targetUrl, targetDisposition, userGesture);
+
+        internal bool HandleGetAuthCredentials(CefBrowser browser, string originUrl, bool isProxy, string host, int port, string realm, string scheme, CefAuthCallback callback)
+            => GetAuthCredentials(browser, originUrl, isProxy, host, port, realm, scheme, callback);
+
+        internal bool HandleOnCertificateError(CefBrowser browser, CefErrorCode certError, string requestUrl, CefSslInfo sslInfo, CefCallback callback)
+            => OnCertificateError(browser, certError, requestUrl, sslInfo, callback);
+
+        internal bool HandleOnSelectClientCertificate(CefBrowser browser, bool isProxy, string host, int port, CefX509Certificate[] certificates, CefSelectClientCertificateCallback callback)
+            => OnSelectClientCertificate(browser, isProxy, host, port, certificates, callback);
+
+        internal void HandleOnRenderViewReady(CefBrowser browser)
+            => OnRenderViewReady(browser);
+
+        internal void HandleOnRenderProcessTerminated(CefBrowser browser, CefTerminationStatus status, int errorCode, string error)
+            => OnRenderProcessTerminated(browser, status, errorCode, error);
+
+        internal bool HandleOnRenderProcessUnresponsive(CefBrowser browser, CefUnresponsiveProcessCallback callback)
+            => OnRenderProcessUnresponsive(browser, callback);
+
+        internal void HandleOnRenderProcessResponsive(CefBrowser browser)
+            => OnRenderProcessResponsive(browser);
+
+        internal void HandleOnDocumentAvailableInMainFrame(CefBrowser browser)
+            => OnDocumentAvailableInMainFrame(browser);
+
         protected override CefResourceRequestHandler GetResourceRequestHandler(CefBrowser browser, CefFrame frame, CefRequest request, bool isNavigation, bool isDownload, string requestInitiator, ref bool disableDefaultHandling)
         {
             return null;

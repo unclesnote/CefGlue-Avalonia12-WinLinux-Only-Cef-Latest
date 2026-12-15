@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="MediaTranscoding/MediaPlayback.js" LogicalName="MediaPlayback.js" />
     <ProjectReference Include="..\CefGlue\CefGlue.csproj" />
   </ItemGroup>
 

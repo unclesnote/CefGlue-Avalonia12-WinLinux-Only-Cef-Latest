@@ -2,6 +2,7 @@
 using Xilium.CefGlue.Common.Helpers;
 using Xilium.CefGlue.Common.Helpers.Logger;
 using Xilium.CefGlue.Common.InternalHandlers;
+using Xilium.CefGlue.Common.MediaTranscoding;
 using Xilium.CefGlue.Common.Shared.Helpers;
 
 namespace Xilium.CefGlue.Common
@@ -15,6 +16,8 @@ namespace Xilium.CefGlue.Common
         private readonly CefFrameHandler _frameHandler;
         private readonly CefContextMenuHandler _contextMenuHandler;
         private readonly ICefBrowserHost _owner;
+        private readonly MediaTranscodeDelegatingRequestHandler _mediaHandler;
+        internal MediaTranscodeService Media { get; }
 
         private readonly MessageDispatcher _messageDispatcher = new MessageDispatcher();
 
@@ -26,6 +29,11 @@ namespace Xilium.CefGlue.Common
             }
 
             _owner = owner;
+            if (CefRuntimeLoader.MediaTranscode.Enabled)
+            {
+                Media = new MediaTranscodeService();
+                _mediaHandler = new MediaTranscodeDelegatingRequestHandler(owner, Media);
+            }
             _renderHandler = renderHandler;
             _lifeSpanHandler = new CommonCefLifeSpanHandler(owner);
             _displayHandler = new CommonCefDisplayHandler(owner);
@@ -72,7 +80,7 @@ namespace Xilium.CefGlue.Common
 
         protected override CefRequestHandler GetRequestHandler()
         {
-            return AudioTranscoding.AudioTranscodeService.GetRequestHandler(_owner);
+            return (CefRequestHandler)_mediaHandler ?? _owner.RequestHandler;
         }
 
         protected override CefJSDialogHandler GetJSDialogHandler()

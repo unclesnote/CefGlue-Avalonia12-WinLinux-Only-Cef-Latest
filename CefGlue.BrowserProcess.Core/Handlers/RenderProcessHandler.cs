@@ -3,6 +3,7 @@ using Xilium.CefGlue.BrowserProcess.FrameDelivery;
 using Xilium.CefGlue.BrowserProcess.JavascriptExecution;
 using Xilium.CefGlue.BrowserProcess.ObjectBinding;
 using Xilium.CefGlue.Common.Shared.Helpers;
+using Xilium.CefGlue.Common.Shared.MediaTranscoding;
 using Xilium.CefGlue.Common.Shared.RendererProcessCommunication;
 
 namespace Xilium.CefGlue.BrowserProcess.Handlers
@@ -59,7 +60,7 @@ namespace Xilium.CefGlue.BrowserProcess.Handlers
                     base.OnContextCreated(browser, frame, context);
                     _javascriptToNativeDispatcher.HandleContextCreated(context, frame.IsMain);
                     if (frame.IsMain) _inputChannel.Install(context);
-                    Xilium.CefGlue.Common.Shared.AudioTranscoding.AudioTranscodeRenderSide.OnContextCreated(browser, context);
+                    MediaTranscodeRenderSide.OnContextCreated(browser, context);
 
                     var message = new Messages.JsContextCreated();
                     var cefMessage = message.ToCefProcessMessage();
@@ -118,10 +119,21 @@ namespace Xilium.CefGlue.BrowserProcess.Handlers
         }
 
 
+        protected override void OnBrowserDestroyed(CefBrowser browser)
+        {
+            MediaTranscodeRenderSide.OnBrowserDestroyed(browser);
+            if (_browser?.Identifier == browser.Identifier)
+            {
+                _browser = null;
+                _crashPipeName = null;
+            }
+            base.OnBrowserDestroyed(browser);
+        }
+
         protected override void OnBrowserCreated(CefBrowser browser, CefDictionaryValue extraInfo)
         {
             _crashPipeName = extraInfo?.GetString(Constants.CrashPipeNameKey);
-            Xilium.CefGlue.Common.Shared.AudioTranscoding.AudioTranscodeRenderSide.OnBrowserCreated(browser, extraInfo);
+            MediaTranscodeRenderSide.OnBrowserCreated(browser, extraInfo);
             _browser = browser;
             base.OnBrowserCreated(browser, extraInfo);
         }
