@@ -17,7 +17,7 @@ namespace CefGlue.Tests.Events
             {
                 if (e.Frame.Url.StartsWith(Url))
                 {
-                    taskCompletionSource.SetResult(true);
+                    taskCompletionSource.TrySetResult(true);
                 }
             }
             Browser.LoadStart += OnBrowserLoadStart;
@@ -33,7 +33,7 @@ namespace CefGlue.Tests.Events
             {
                 if (e.Frame.Url.StartsWith(Url))
                 {
-                    taskCompletionSource.SetResult(true);
+                    taskCompletionSource.TrySetResult(true);
                 }
             }
             Browser.LoadEnd += OnBrowserLoadEnd;
@@ -47,7 +47,7 @@ namespace CefGlue.Tests.Events
             var taskCompletionSource = new TaskCompletionSource<bool>();
             void OnBrowserLoadError(object sender, LoadErrorEventArgs e)
             {
-                taskCompletionSource.SetResult(true);
+                taskCompletionSource.TrySetResult(true);
             }
             Browser.LoadError += OnBrowserLoadError;
             Browser.Address = "http://invalidurl"; // navigate to an invalid url
@@ -66,7 +66,7 @@ namespace CefGlue.Tests.Events
                 if (loadStateChangeCount > 1 && !completed)
                 {
                     completed = true;
-                    taskCompletionSource.SetResult(true);
+                    taskCompletionSource.TrySetResult(true);
                 }
             }
             Browser.LoadingStateChange += OnLoadingStateChange;
@@ -82,7 +82,7 @@ namespace CefGlue.Tests.Events
             {
                 if (address.StartsWith(Url))
                 {
-                    taskCompletionSource.SetResult(true);
+                    taskCompletionSource.TrySetResult(true);
                 }
             }
             Browser.AddressChanged += OnAddressChanged;
@@ -97,7 +97,7 @@ namespace CefGlue.Tests.Events
             var taskCompletionSource = new TaskCompletionSource<string>();
             void OnConsoleMessage(object sender, ConsoleMessageEventArgs e)
             {
-                taskCompletionSource.SetResult(e.Message);
+                taskCompletionSource.TrySetResult(e.Message);
             }
             Browser.ConsoleMessage += OnConsoleMessage;
             await Browser.LoadContent($"<html><script>console.log('{ConsoleMessage}')</script></html>");
@@ -112,7 +112,7 @@ namespace CefGlue.Tests.Events
 
             void OnJavascriptContextCreated(object sender, JavascriptContextLifetimeEventArgs e)
             {
-                contextCreatedEventsCompletionSource.SetResult(true);
+                contextCreatedEventsCompletionSource.TrySetResult(true);
             }
             try
             {
@@ -137,10 +137,10 @@ namespace CefGlue.Tests.Events
             {
                 if (e.Frame.IsMain)
                 {
-                    mainFrameContextCreatedEventsCompletionSource.SetResult(true);
+                    mainFrameContextCreatedEventsCompletionSource.TrySetResult(true);
                 } else
                 {
-                    innerFrameContextCreatedEventsCompletionSource.SetResult(true);
+                    innerFrameContextCreatedEventsCompletionSource.TrySetResult(true);
                 }
             }
 
@@ -173,7 +173,7 @@ namespace CefGlue.Tests.Events
 
                 if (contextCreatedCalls == 2)
                 {
-                    contextCreatedEventsCompletionSource.SetResult(true);
+                    contextCreatedEventsCompletionSource.TrySetResult(true);
                 }
             }
 
@@ -199,7 +199,7 @@ namespace CefGlue.Tests.Events
 
             void OnJavascriptContextReleased(object sender, JavascriptContextLifetimeEventArgs e)
             {
-                contextReleasedEventsCompletionSource.SetResult(true);
+                contextReleasedEventsCompletionSource.TrySetResult(true);
             }
 
             try
@@ -223,7 +223,7 @@ namespace CefGlue.Tests.Events
 
             void OnJavascriptContextCreated(object sender, JavascriptContextLifetimeEventArgs e)
             {
-                contextCreatedEventsCompletionSource.SetResult(true);
+                contextCreatedEventsCompletionSource.TrySetResult(true);
             }
 
             try
@@ -249,7 +249,7 @@ namespace CefGlue.Tests.Events
 
             void OnJavascriptContextReleased(object sender, JavascriptContextLifetimeEventArgs e)
             {
-                contextReleasedEventsCompletionSource.SetResult(true);
+                contextReleasedEventsCompletionSource.TrySetResult(true);
             }
 
             try
@@ -278,11 +278,11 @@ namespace CefGlue.Tests.Events
             {
                 if (e.Frame.IsMain)
                 {
-                    mainFrameContextReleasedEventsCompletionSource.SetResult(true);
+                    mainFrameContextReleasedEventsCompletionSource.TrySetResult(true);
                 }
                 else
                 {
-                    innerFrameContextReleasedEventsCompletionSource.SetResult(true);
+                    innerFrameContextReleasedEventsCompletionSource.TrySetResult(true);
                 }
             }
 
@@ -308,7 +308,7 @@ namespace CefGlue.Tests.Events
             var taskCompletionSource = new TaskCompletionSource<string>();
             void OnJavascriptUncaughException(object sender, JavascriptUncaughtExceptionEventArgs e)
             {
-                taskCompletionSource.SetResult(e.Message);
+                taskCompletionSource.TrySetResult(e.Message);
             }
             Browser.JavascriptUncaughException += OnJavascriptUncaughException;
             await Browser.LoadContent($"<script>throw new Error('{ExceptionMessage}')</script>");
