@@ -37,7 +37,7 @@ Video targets unencrypted HTTP(S) `.m3u8` or `.m3u` playlists with H.264 and AAC
 
 ## Differences from Parent (`Deon-Berlin/CefGlue`)
 
-Baseline: `Deon-Berlin/CefGlue` `main` (`4a09ce6`).
+Baseline: `Deon-Berlin/CefGlue` `main` (`f183183`, CEF 158.0.7).
 
 ### Framework & Scope
 
@@ -47,12 +47,23 @@ Baseline: `Deon-Berlin/CefGlue` `main` (`4a09ce6`).
 | Dependencies | `ReactiveUI.Avalonia`, `System.Reactive.Linq`, `Avalonia.Diagnostics`, unused `System.Runtime.Loader` | Removed; replaced with `System.Threading.Timer` + `Dispatcher.UIThread.Post` and `Avalonia.Reactive.AnonymousObserver` (`AvaloniaUI.DiagnosticsSupport` in demo only) |
 | Runtime packages in `CefGlue.Next.Common` | Windows, macOS, Linux (x64 & ARM64 — 6 packages) | **Windows & Linux x64 only** (`CefGlue.WinLinuxOnly.targets` removes `cef.runtime.osx-*` and `*-arm64`) |
 | WPF | Supported | Not targeted |
+| AAC radio and H.264 live video (HLS) | Does not play | **Plays** when enabled ([API](#cefruntimeloadermediatranscode)) |
 
 ### Added Public API
 
-#### [`CefRuntimeLoader.MediaTranscode`](#optional-aac-and-hls-video-playback)
+#### `CefRuntimeLoader.MediaTranscode`
 
-Configure audio and video independently through `Xilium.CefGlue.Common.MediaTranscoding`. It also sets quality, hardware encoding preference, backend order and the concurrent video limit.
+Plays AAC radio and H.264 live video (HLS) that official CEF builds cannot decode. Both are off by default. Verified on Linux; not yet tried on a Windows PC.
+
+```csharp
+CefRuntimeLoader.MediaTranscode.Audio.Enabled = true;                 // AAC radio
+CefRuntimeLoader.MediaTranscode.Video.Enabled = true;                 // H.264 video with its sound
+CefRuntimeLoader.MediaTranscode.Video.Quality = VideoQuality.Eco;     // Low, Eco, Balanced (default), High, Original
+CefRuntimeLoader.MediaTranscode.Video.MaxConcurrentStreams = 2;       // default: 1
+CefRuntimeLoader.MediaTranscode.Preference = MediaBackendPreference.OsCodecOnly; // default: OS codecs, then FFmpeg
+```
+
+`FfmpegSource` sets where FFmpeg comes from, and `CustomBackends` adds your own converter. See [all options](docs/unclesnote/media-transcoding-guide.md#options).
 
 #### `RuntimeStyle` ([`2c29c63`](https://github.com/unclesnote/CefGlue-Avalonia12-WinLinux-Only-Cef-Latest/commit/2c29c63))
 
@@ -82,6 +93,8 @@ All items below apply **only on Linux**. **Windows** keeps upstream behaviour un
 | --- | --- | --- |
 | Native object unregistration | Stale/orphaned bound queries on `UnregisterJavascriptObject` | Fixed (`OutSystems/CefGlue` `#253`, `#255`) in `JavascriptToNativeDispatcherRenderSide` + `NativeObjectUnregistrationTests` |
 | Timezone & invalid URL tests | Local `DateTime` comparisons and `http://0.0.0.0` | UTC-aligned comparisons and `http://invalidurl` (`OutSystems/CefGlue#249`) |
+| Closing a browser during creation or a crash report | Can stay in memory | Released |
+| Media tests | None | Radio and video playback in a real browser, `[Explicit]` live KBS radio test |
 | Linux tests | None | `LinuxImeEnvironmentTests` (10 unit tests), `LinuxSignalHandlerTests`, `[Explicit]` live X11 + IBus Hangul E2E test (`LinuxIBusEndToEndTests`) |
 
 ### Packaging & Tooling
@@ -90,6 +103,7 @@ All items below apply **only on Linux**. **Windows** keeps upstream behaviour un
 | --- | --- | --- |
 | Local NuGet build | CI publish to NuGet.org | `./publish.sh` cleans root `Nuget/output/*.nupkg`, packs all 5 `CefGlue.Next.*` packages into `Nuget/output/<YYYYMMDD>_<HHMM>/`, and writes `head.txt` (HEAD commit and all commits since the previous build) |
 | Demo & IDE workflow | Single-browser demo | `./run_demo.sh` (Win/Linux x64), `.vscode/` (`tasks.json`, `launch.json`, `settings.json`), and Main (Reddit) / Google / Amazon multi-webview `IsVisible` switcher in `CefGlue.Demo.Avalonia` |
+| FFmpeg for the demo | None | `./download_ffmpeg.sh` (Linux) and `download_ffmpeg.bat` (Windows) |
 | `.gitignore` | Ignores `NuGet/output/` and `*.nupkg` | Allows packages one level under `Nuget/output/*/*.nupkg` and ignores `GPUCache/` and `DawnCache/` |
 
 ## Fork Commands
@@ -105,7 +119,7 @@ All items below apply **only on Linux**. **Windows** keeps upstream behaviour un
 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64
 
 # Test media playback and cleanup. Video fixtures need FFmpeg on the PATH or at the repository root (./download_ffmpeg.sh).
-dotnet test CefGlue.Tests --filter 'FullyQualifiedName~MediaTranscoding|FullyQualifiedName~CrashPipe'
+dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64 --filter 'FullyQualifiedName~MediaTranscoding|FullyQualifiedName~CrashPipe'
 
 # Run the [Explicit] live X11 + IBus Hangul E2E test on Linux
 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64 -- NUnit.Where="method == EnglishAndKoreanIBusInputWorkInBrowser"

@@ -610,14 +610,14 @@ sequenceDiagram
 
 ```bash
 # 미디어 테스트. 없는 도구가 필요한 테스트는 건너뛴다.
-dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release --filter 'FullyQualifiedName~MediaTranscoding'
+dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64 --filter 'FullyQualifiedName~MediaTranscoding'
 
 # 실제 KBS 1라디오: 일반 → 보이는 라디오 10초 → 일반 (방송 중일 때만)
-CEFGLUE_LIVE_SECONDS=10 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release \
+CEFGLUE_LIVE_SECONDS=10 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64 \
     --logger 'console;verbosity=detailed' -- NUnit.Where="method == LiveKbs1Radio_SwitchToVideoAndBack"
 
 # WebView를 32번 만들고 닫으며 누수 확인
-CEFGLUE_DISPOSE_ITERATIONS=32 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release --filter 'FullyQualifiedName~DisposingViews'
+CEFGLUE_DISPOSE_ITERATIONS=32 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64 --filter 'FullyQualifiedName~DisposingViews'
 ```
 
 영상 테스트는 입력 신호를 만들 때 FFmpeg를 쓴다. `PATH`나 저장소 루트에서 찾으며, `download_ffmpeg.sh`로 받은 빌드로 충분하다.
