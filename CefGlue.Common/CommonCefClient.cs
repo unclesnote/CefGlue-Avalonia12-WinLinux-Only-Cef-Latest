@@ -72,7 +72,7 @@ namespace Xilium.CefGlue.Common
 
         protected override CefRequestHandler GetRequestHandler()
         {
-            return _owner.RequestHandler;
+            return AudioTranscoding.AudioTranscodeService.GetRequestHandler(_owner);
         }
 
         protected override CefJSDialogHandler GetJSDialogHandler()

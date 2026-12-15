@@ -373,6 +373,7 @@ namespace Xilium.CefGlue.Common
                 // send the name of the crash (side) pipe to the render process
                 _crashServerPipeName = Guid.NewGuid().ToString();
                 extraInfo.SetString(Constants.CrashPipeNameKey, _crashServerPipeName);
+                AudioTranscoding.AudioTranscodeService.ConfigureBrowserExtraInfo(extraInfo);
 
                 // This is the first time the window is being rendered, so create it.
                 CefBrowserHost.CreateBrowser(windowInfo, cefClient, Settings, "", extraInfo, RequestContext);

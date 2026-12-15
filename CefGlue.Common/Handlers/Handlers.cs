@@ -146,7 +146,7 @@
         }
     }
 
-    public class RequestHandler : CefRequestHandler
+    public partial class RequestHandler : CefRequestHandler
     {
         protected override CefResourceRequestHandler GetResourceRequestHandler(CefBrowser browser, CefFrame frame, CefRequest request, bool isNavigation, bool isDownload, string requestInitiator, ref bool disableDefaultHandling)
         {

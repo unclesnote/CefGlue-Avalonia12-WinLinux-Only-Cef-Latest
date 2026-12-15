@@ -59,6 +59,7 @@ namespace Xilium.CefGlue.BrowserProcess.Handlers
                     base.OnContextCreated(browser, frame, context);
                     _javascriptToNativeDispatcher.HandleContextCreated(context, frame.IsMain);
                     if (frame.IsMain) _inputChannel.Install(context);
+                    Xilium.CefGlue.Common.Shared.AudioTranscoding.AudioTranscodeRenderSide.OnContextCreated(browser, context);
 
                     var message = new Messages.JsContextCreated();
                     var cefMessage = message.ToCefProcessMessage();
@@ -120,6 +121,7 @@ namespace Xilium.CefGlue.BrowserProcess.Handlers
         protected override void OnBrowserCreated(CefBrowser browser, CefDictionaryValue extraInfo)
         {
             _crashPipeName = extraInfo?.GetString(Constants.CrashPipeNameKey);
+            Xilium.CefGlue.Common.Shared.AudioTranscoding.AudioTranscodeRenderSide.OnBrowserCreated(browser, extraInfo);
             _browser = browser;
             base.OnBrowserCreated(browser, extraInfo);
         }

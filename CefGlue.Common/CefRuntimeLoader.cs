@@ -7,7 +7,7 @@ using Xilium.CefGlue.Common.Shared;
 
 namespace Xilium.CefGlue.Common
 {
-    public static class CefRuntimeLoader
+    public static partial class CefRuntimeLoader
     {
         private static Action<BrowserProcessHandler> _delayedInitialization;
 
