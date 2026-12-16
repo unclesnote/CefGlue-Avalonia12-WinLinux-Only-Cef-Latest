@@ -1,0 +1,42 @@
+<Project>
+  <PropertyGroup>
+    <_FfmpegOs Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">windows</_FfmpegOs>
+    <_FfmpegOs Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux')))">linux</_FfmpegOs>
+    <_FfmpegDirectory>$(MSBuildThisFileDirectory)../Resources/ffmpeg/$(_FfmpegOs)/</_FfmpegDirectory>
+    <_HasFfmpegBundle Condition="'$(_FfmpegOs)' == 'windows' And Exists('$(_FfmpegDirectory)ffmpeg.exe')">true</_HasFfmpegBundle>
+    <_HasFfmpegBundle Condition="'$(_FfmpegOs)' == 'linux' And Exists('$(_FfmpegDirectory)ffmpeg') And Exists('$(_FfmpegDirectory)ffmpeg.bin') And Exists('$(_FfmpegDirectory)glibc/ld-linux-x86-64.so.2')">true</_HasFfmpegBundle>
+    <_FfmpegLinuxExecutables>ffmpeg/ffmpeg ffmpeg/ffmpeg.bin ffmpeg/glibc/ld-linux-x86-64.so.2</_FfmpegLinuxExecutables>
+  </PropertyGroup>
+
+  <Target Name="IncludeFfmpeg" BeforeTargets="AssignTargetPaths" Condition="'$(_HasFfmpegBundle)' == 'true'">
+    <ItemGroup>
+      <_FfmpegFile Include="$(_FfmpegDirectory)ffmpeg.exe" Condition="'$(_FfmpegOs)' == 'windows'" />
+      <_FfmpegFile Include="$(_FfmpegDirectory)ffmpeg;$(_FfmpegDirectory)ffmpeg.bin" Condition="'$(_FfmpegOs)' == 'linux'" />
+      <_FfmpegFile Include="$(_FfmpegDirectory)glibc/**/*" BundleSubdirectory="glibc/" Condition="'$(_FfmpegOs)' == 'linux'" />
+      <None Include="@(_FfmpegFile)"
+            Link="ffmpeg/%(_FfmpegFile.BundleSubdirectory)%(_FfmpegFile.RecursiveDir)%(_FfmpegFile.Filename)%(_FfmpegFile.Extension)"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Older Linux builds copied an executable to the path now used as the bundle directory. -->
+  <Target Name="RemoveLegacyFfmpegFromBuild" BeforeTargets="_CopyOutOfDateSourceItemsToOutputDirectory"
+          Condition="'$(_HasFfmpegBundle)' == 'true' And $([System.IO.File]::Exists('$(TargetDir)ffmpeg'))">
+    <Delete Files="$(TargetDir)ffmpeg" />
+  </Target>
+
+  <Target Name="RemoveLegacyFfmpegFromPublish" BeforeTargets="_CopyResolvedFilesToPublishPreserveNewest"
+          Condition="'$(_HasFfmpegBundle)' == 'true' And $([System.IO.File]::Exists('$(PublishDir)ffmpeg'))">
+    <Delete Files="$(PublishDir)ffmpeg" />
+  </Target>
+
+  <Target Name="ChmodFfmpegOnBuild" AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(_HasFfmpegBundle)' == 'true' And '$(_FfmpegOs)' == 'linux' And $([MSBuild]::IsOSPlatform('Linux'))">
+    <Exec Command="chmod +x $(_FfmpegLinuxExecutables)" WorkingDirectory="$(TargetDir)" />
+  </Target>
+
+  <Target Name="ChmodFfmpegOnPublish" AfterTargets="Publish"
+          Condition="'$(_HasFfmpegBundle)' == 'true' And '$(_FfmpegOs)' == 'linux' And $([MSBuild]::IsOSPlatform('Linux'))">
+    <Exec Command="chmod +x $(_FfmpegLinuxExecutables)" WorkingDirectory="$(PublishDir)" />
+  </Target>
+</Project>

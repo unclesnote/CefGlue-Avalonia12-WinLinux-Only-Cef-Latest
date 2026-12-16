@@ -43,6 +43,7 @@
 
   <Import Project="$(ProjectDir)..\CefGlue.Packages.props" />
   <Import Project="$(ProjectDir)..\CefGlue.Common\build\CefGlue.Common.targets" />
+  <Import Project="$(ProjectDir)..\build\AppFfmpeg.targets" />
 
   <!--
     Deploy the CEF sub-process (Xilium.CefGlue.BrowserProcess) into an isolated

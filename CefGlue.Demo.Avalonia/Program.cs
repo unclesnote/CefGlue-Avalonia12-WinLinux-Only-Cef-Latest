@@ -33,11 +33,11 @@ namespace Xilium.CefGlue.Demo.Avalonia
             AppDomain.CurrentDomain.ProcessExit += delegate { Cleanup(cachePath); };
             CefRuntimeLoader.MediaTranscode.Audio.Enabled = true;
             CefRuntimeLoader.MediaTranscode.Video.Enabled = true;
-            // Last resort after the OS codecs: PATH, then the optional repo-root binary copied by the csproj.
+            CefRuntimeLoader.MediaTranscode.Preference = MediaBackendPreference.FfmpegThenOsCodec;
             CefRuntimeLoader.MediaTranscode.FfmpegSource = FfmpegBinarySource.Chain(
-                FfmpegBinarySource.FromSystemPath(),
-                FfmpegBinarySource.FromFilePath(Path.Combine(AppContext.BaseDirectory,
-                    OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg")));
+                FfmpegBinarySource.FromFilePath(Path.Combine(AppContext.BaseDirectory, "ffmpeg",
+                    OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg")),
+                FfmpegBinarySource.FromSystemPath());
             AppBuilder.Configure<App>()
                 .UsePlatformDetect()
                 .With(new Win32PlatformOptions())

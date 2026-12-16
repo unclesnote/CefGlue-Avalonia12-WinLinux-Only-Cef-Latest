@@ -47,6 +47,7 @@ LocalPackages
 GPUCache/
 DawnCache/
 
-# Local FFmpeg binary
+# Local FFmpeg files
 /ffmpeg
 /ffmpeg.exe
+/Resources/ffmpeg/

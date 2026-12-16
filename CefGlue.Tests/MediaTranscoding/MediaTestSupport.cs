@@ -78,10 +78,14 @@ internal sealed class FakeBackend(Func<Stream, CancellationToken, Task>? write =
 
 internal static class MediaFixture
 {
-    /// <summary>FFmpeg from the PATH, or from a parent of the test output such as the repository root.</summary>
+    private static readonly string FfmpegFileName = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+
+    /// <summary>FFmpeg from the PATH, the test bundle, or the original repository-root download.</summary>
     public static readonly IFfmpegExecutableProvider Ffmpeg = FfmpegBinarySource.Chain(
-        [FfmpegBinarySource.FromSystemPath(), .. Parents(AppContext.BaseDirectory).Select(directory =>
-            FfmpegBinarySource.FromFilePath(Path.Combine(directory, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg")))]);
+        [FfmpegBinarySource.FromSystemPath(),
+         FfmpegBinarySource.FromFilePath(Path.Combine(AppContext.BaseDirectory, "ffmpeg", FfmpegFileName)),
+         .. Parents(AppContext.BaseDirectory).Select(directory =>
+            FfmpegBinarySource.FromFilePath(Path.Combine(directory, FfmpegFileName)))]);
 
     private static IEnumerable<string> Parents(string path)
     {
