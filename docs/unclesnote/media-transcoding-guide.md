@@ -34,7 +34,7 @@ flowchart LR
 | 지원하지 않는 영상 | 일반 MP4, fMP4, 암호화된 HLS와 DRM, 음성이 별도 목록인 HLS |
 | 네트워크 포트 | 열지 않는다. CEF가 요청을 프로세스 안에서 처리한다. |
 
-왜 이 방식을 골랐는지는 [코덱 문제와 설계 배경](media-transcoding-design.md)에 있다.
+왜 이 방식을 골랐는지는 [코덱 문제와 설계 배경](media-transcoding-design.md)에, Windows 초기 재생 지연과 Media Foundation 소리 끊김 개선 내역은 [지연·소리 끊김 분석 및 개선](media-transcoding-latency-analysis.md)에 있다.
 
 <a id="start"></a>
 ## 2. 시작하기
@@ -71,18 +71,17 @@ Media Foundation이 기본으로 들어 있다. Windows N에는 미디어 기능
 
 ### FFmpeg(선택)
 
-OS 코덱을 쓸 수 없는 PC에 대비하려면 FFmpeg를 준비한다. 데모는 저장소 루트에 받은 파일을 다음 빌드 때 자동으로 포함한다.
+Avalonia 데모는 앱에 포함한 FFmpeg를 먼저 찾고 시스템 `PATH`도 검색한다. FFmpeg로 재생을 시작할 수 없으면 OS 코덱을 시도한다. Python 3.10 이상에서 현재 OS용 번들을 만든 뒤 데모를 빌드하거나 퍼블리시한다.
 
 ```bash
-./download_ffmpeg.sh      # Linux x64 → ./ffmpeg
-download_ffmpeg.bat       # Windows x64 → .\ffmpeg.exe
-./run_demo.sh             # 재빌드 질문에 y
+python3 download_ffmpeg.py  # Linux x64 (dpkg-deb 필요)
+py -3 download_ffmpeg.py    # Windows x64 (Windows 기본 tar.exe 사용)
 ```
 
-| 스크립트 | 받는 곳 | 라이선스 |
+| 운영체제 | 받는 곳 | FFmpeg 라이선스 |
 | --- | --- | --- |
-| `download_ffmpeg.bat` | [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)의 `essentials`(필수 코덱만 든 저용량 빌드) | GPLv3 |
-| `download_ffmpeg.sh` | [BtbN](https://github.com/BtbN/FFmpeg-Builds)의 `lgpl`. gyan.dev에는 Linux 빌드가 없다. | LGPL |
+| Windows | [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)의 git `essentials` | GPLv3 |
+| Linux | [BtbN](https://github.com/FFmpeg-Builds/FFmpeg-Builds)의 GPL 9.1 빌드와 Debian trixie glibc | GPLv3 |
 
 받은 파일을 앱과 함께 배포할 때는 위 라이선스를 확인한다. 앱에 포함하는 방법은 [FFmpeg 실행 파일 선택](#ffmpeg)을 참고한다.
 
@@ -94,7 +93,9 @@ download_ffmpeg.bat       # Windows x64 → .\ffmpeg.exe
 | 속성 | 형식 | 기본값 | 동작 |
 | --- | --- | --- | --- |
 | `Audio.Enabled` | `bool` | `false` | 오디오 전용 스트림의 변환을 허용한다. |
+| `Audio.Preference` | `MediaBackendPreference?` | `null` | 오디오 전용 백엔드 우선순위다. `null`이면 `Preference`를 따른다. |
 | `Video.Enabled` | `bool` | `false` | 지원하는 HLS 영상과 해당 영상에 포함된 소리를 함께 변환한다. |
+| `Video.Preference` | `MediaBackendPreference?` | `null` | 비디오 전용 백엔드 우선순위다. `null`이면 `Preference`를 따른다. |
 | `Video.Quality` | `VideoQuality` | `Balanced` | 영상의 해상도와 FPS 상한을 정한다. WebM 출력에는 목표 비트레이트도 적용한다. |
 | `Video.PreferHardwareEncoding` | `bool` | `true` | Linux GStreamer에서 하드웨어 VP9 인코딩을 우선 시도한다. |
 | `Video.MaxConcurrentStreams` | `int` | `1` | 프로세스 전체에서 동시에 변환할 수 있는 영상 수를 제한한다. |
@@ -620,7 +621,7 @@ CEFGLUE_LIVE_SECONDS=10 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Releas
 CEFGLUE_DISPOSE_ITERATIONS=32 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64 --filter 'FullyQualifiedName~DisposingViews'
 ```
 
-영상 테스트는 입력 신호를 만들 때 FFmpeg를 쓴다. `PATH`나 저장소 루트에서 찾으며, `download_ffmpeg.sh`로 받은 빌드로 충분하다.
+영상 테스트는 입력 신호를 만들 때 FFmpeg를 쓴다. 시스템 `PATH`나 `download_ffmpeg.py`로 준비한 앱 번들을 사용할 수 있다.
 
 2026-12-16 Linux x64에서 전체 테스트를 실행한 결과다.
 

@@ -1,6 +1,6 @@
 # CEF에서 AAC 라디오와 H.264 보이는 라디오 재생
 
-2026-12-16 · [사용법과 내부 구조](media-transcoding-guide.md)
+2026-12-16 · [사용법과 내부 구조](media-transcoding-guide.md) · [Windows 재생 지연·소리 끊김 분석 및 개선](media-transcoding-latency-analysis.md)
 
 ## 1. KBS 1라디오에서 화면 전환이 실패한 이유
 
@@ -40,7 +40,7 @@
 
 ## 5. FFmpeg 배포 크기 참고
 
-BtbN `n9.1-lgpl` 정적 빌드에서 측정한 값이다. `download_ffmpeg.bat`이 받는 gyan.dev `essentials` 빌드는 이보다 작은 별도 구성이며 크기는 측정하지 않았다. 실행 파일을 직접 동봉할 때의 참고치이며 이 저장소의 NuGet 패키지 크기와는 별개다.
+BtbN `n9.1-lgpl` 정적 빌드에서 측정한 값이다. 현재 `download_ffmpeg.py`가 구성하는 앱 번들은 [FFmpeg 다운로드 및 설정 안내](../../download_ffmpeg.md)에 나와 있다.
 
 | 대상 | 실행 파일 크기 | 받은 압축 파일 크기 |
 | --- | ---: | ---: |

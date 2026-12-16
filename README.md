@@ -37,12 +37,14 @@ CefRuntimeLoader.MediaTranscode.Video.Quality = VideoQuality.Eco;     // Low, Ec
 CefRuntimeLoader.MediaTranscode.Video.MaxConcurrentStreams = 2;       // default: 1
 CefRuntimeLoader.MediaTranscode.Preference = MediaBackendPreference.OsCodecThenFfmpeg; // default; OsCodecOnly disables FFmpeg
 
-// FFmpeg next to the app. Without this, only the PATH is searched.
+// FFmpeg bundled with the app. Without this setting, only the PATH is searched.
 CefRuntimeLoader.MediaTranscode.FfmpegSource = FfmpegBinarySource.FromFilePath(
-    Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg"));
+    Path.Combine(AppContext.BaseDirectory, "ffmpeg", OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg"));
 ```
 
-**Fallback:** FFmpeg is used only if the OS codec is missing or fails before playback starts. It is optional: run `./download_ffmpeg.sh` (Linux) or `download_ffmpeg.bat` (Windows), then rebuild the demo. In your own app, copy the downloaded file to the output folder and set `FfmpegSource` as above.
+The table shows the library defaults. The Avalonia demo uses `FfmpegThenOsCodec` and looks for its bundle before searching the `PATH`.
+
+To prepare the demo bundle, run `python3 download_ffmpeg.py` on Linux x64 or `py -3 download_ffmpeg.py` on Windows x64 with Python 3.10 or later. Build or publish the demo to copy the target platform's files into `ffmpeg/`. For your own app, copy the contents of `Resources/ffmpeg/<platform>/` into your app's `ffmpeg/` directory and set `FfmpegSource` as above. Git ignores `Resources/ffmpeg/`. [FFmpeg setup guide](download_ffmpeg.md)
 
 | Platform | First | Fallback | Install for the first choice |
 | --- | --- | --- | --- |
@@ -92,7 +94,7 @@ All items below apply **only on Linux**. **Windows** keeps upstream behaviour un
 | --- | --- | --- |
 | Local NuGet build | CI publish to NuGet.org | `./publish.sh` cleans root `Nuget/output/*.nupkg`, packs all 5 `CefGlue.Next.*` packages into `Nuget/output/<YYYYMMDD>_<HHMM>/`, and writes `head.txt` (HEAD commit and all commits since the previous build) |
 | Demo & IDE workflow | Single-browser demo | `./run_demo.sh` (Win/Linux x64), `.vscode/` (`tasks.json`, `launch.json`, `settings.json`), and Main (Reddit) / Google / Amazon multi-webview `IsVisible` switcher in `CefGlue.Demo.Avalonia` |
-| FFmpeg for the demo | None | `./download_ffmpeg.sh` (Linux) and `download_ffmpeg.bat` (Windows) |
+| FFmpeg for the demo | None | `download_ffmpeg.py` creates the Windows or Linux x64 app bundle |
 | `.gitignore` | Ignores `NuGet/output/` and `*.nupkg` | Allows packages one level under `Nuget/output/*/*.nupkg` and ignores `GPUCache/` and `DawnCache/` |
 
 ## Fork Commands
@@ -107,7 +109,7 @@ All items below apply **only on Linux**. **Windows** keeps upstream behaviour un
 # Run tests on Linux x64
 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64
 
-# Test media playback and cleanup. Video fixtures need FFmpeg on the PATH or at the repository root (./download_ffmpeg.sh).
+# Test media playback and cleanup. Video fixtures use FFmpeg on the PATH or the bundle from download_ffmpeg.py.
 dotnet test CefGlue.Tests/CefGlue.Tests.csproj -c Release -r linux-x64 --filter 'FullyQualifiedName~MediaTranscoding|FullyQualifiedName~CrashPipe'
 
 # Run the [Explicit] live X11 + IBus Hangul E2E test on Linux
