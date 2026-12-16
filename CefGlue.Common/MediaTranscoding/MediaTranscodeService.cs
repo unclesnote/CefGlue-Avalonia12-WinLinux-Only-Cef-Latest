@@ -26,11 +26,13 @@ internal sealed class MediaTranscodeService : IDisposable
     public void ConfigureBrowserExtraInfo(CefDictionaryValue extraInfo)
     {
         var options = CefRuntimeLoader.MediaTranscode;
+        var video = GetBackends(options, MediaTranscodeKind.Video, OperatingSystem.IsWindows());
+        var frames = video.Count > 0 && MediaFrameWriter.IsUsedBy(video[0]) ? 1 :
+            video.Any(MediaFrameWriter.IsUsedBy) ? 2 : 0;
         extraInfo.SetString(MediaTranscodeRenderSide.TokenExtraInfoKey, Token);
         extraInfo.SetBool(MediaTranscodeRenderSide.AudioExtraInfoKey, options.Audio.Enabled);
         extraInfo.SetBool(MediaTranscodeRenderSide.VideoExtraInfoKey, options.Video.Enabled);
-        extraInfo.SetBool(MediaTranscodeRenderSide.FramesExtraInfoKey,
-            GetBackends(options, MediaTranscodeKind.Video, OperatingSystem.IsWindows()).Any(MediaFrameWriter.IsUsedBy));
+        extraInfo.SetInt(MediaTranscodeRenderSide.FramesExtraInfoKey, frames);
     }
 
     // The UI may dispose a view while CEF is still opening a request on the IO thread.
@@ -67,7 +69,9 @@ internal sealed class MediaTranscodeService : IDisposable
             _ => []
         };
         var all = (options.CustomBackends ?? []).Where(b => b.Kind == kind).Concat(builtIn);
-        return options.Preference switch
+        var preference = (kind == MediaTranscodeKind.Audio ? options.Audio.Preference : options.Video.Preference)
+            ?? options.Preference;
+        return preference switch
         {
             MediaBackendPreference.OsCodecOnly => [.. all.Where(b => b.Type == MediaBackendType.OsCodec)],
             MediaBackendPreference.FfmpegOnly => [.. all.Where(b => b.Type == MediaBackendType.Ffmpeg)],

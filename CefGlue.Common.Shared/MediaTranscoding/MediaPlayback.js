@@ -81,11 +81,12 @@
         if (!width && !(samples?.length >= length)) samples = new Uint8Array(length);
         const data = width ? picture : samples.subarray(0, length);
         if (!await fill(data)) throw new Error('Missing media data');
+        const lead = 60;
         const now = performance.now();
-        start ??= now;
+        start ??= now - lead;
         const delay = start + timestamp / 1000 - now;
         if (delay > 5000) throw new Error('Discontinuous media clock');
-        if (delay < -150) start -= delay;
+        if (delay < -150 - lead) start -= delay + lead;
         if (delay > 1) await new Promise(resolve => {
           const timer = setTimeout(finish, delay);
           function finish() {
@@ -195,9 +196,12 @@
       if (owned() && !current()) release();
     }, { signal });
     media.preload = 'auto';
-    if (frames && media.tagName === 'VIDEO' && window.MediaStreamTrackGenerator && window.VideoFrame && window.AudioData)
-      playFrames(true);
-    else playElement();
+    const canFrames = media.tagName === 'VIDEO' && window.MediaStreamTrackGenerator && window.VideoFrame && window.AudioData;
+    if (frames === 1 && canFrames) playFrames(true);
+    else {
+      retryFrames = frames === 2 && canFrames;
+      playElement();
+    }
 
     function release() {
       const clear = current();

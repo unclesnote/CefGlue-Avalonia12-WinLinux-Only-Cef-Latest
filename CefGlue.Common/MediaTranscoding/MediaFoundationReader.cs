@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -179,6 +179,12 @@ internal sealed class MediaFoundationReader : IDisposable
 
     public DecodedSample? ReadAudio(byte[] buffer, CancellationToken ct) =>
         Read(MF_SOURCE_READER_FIRST_AUDIO_STREAM, buffer, ref _audioEnded, long.MinValue, ct);
+
+    public void DisableAudio()
+    {
+        _audioEnded = true;
+        Check(_reader!.SetStreamSelection(MF_SOURCE_READER_FIRST_AUDIO_STREAM, false));
+    }
 
     public DecodedSample? ReadVideo(byte[] buffer, long earliest, CancellationToken ct) =>
         Read(MF_SOURCE_READER_FIRST_VIDEO_STREAM, buffer, ref _videoEnded, earliest, ct);

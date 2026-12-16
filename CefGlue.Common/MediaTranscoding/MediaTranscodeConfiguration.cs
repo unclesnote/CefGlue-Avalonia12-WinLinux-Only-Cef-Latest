@@ -53,6 +53,8 @@ public enum VideoQuality { Low, Eco, Balanced, High, Original }
 
 public sealed class AudioTranscodeSettings
 {
+    /// <summary>Overrides <see cref="MediaTranscodeOptions.Preference"/> for audio when set.</summary>
+    public MediaBackendPreference? Preference { get; set; }
     public bool Enabled { get; set; }
 }
 
@@ -61,6 +63,8 @@ public sealed class VideoTranscodeSettings
     private int _limit = 1;
 
     public bool Enabled { get; set; }
+    /// <summary>Overrides <see cref="MediaTranscodeOptions.Preference"/> for video when set.</summary>
+    public MediaBackendPreference? Preference { get; set; }
     public VideoQuality Quality { get; set; } = VideoQuality.Balanced;
     /// <summary>Prefer the Linux GStreamer VP9 hardware encoder when available.</summary>
     public bool PreferHardwareEncoding { get; set; } = true;

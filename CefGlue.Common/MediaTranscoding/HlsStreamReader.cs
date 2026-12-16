@@ -36,22 +36,51 @@ internal static class HlsStreamReader
         using var response = await GetAsync(request.SourceUrl, request.Headers, ct).ConfigureAwait(false);
         if (HlsPlaylist.IsPlaylist(FinalUri(response, request.SourceUrl), response.Content.Headers.ContentType?.MediaType))
         {
-            await foreach (var segment in ReadSegmentsAsync(response, request, HlsPlaylist.SelectAudioVariant, ct).ConfigureAwait(false))
+            await foreach (var (segResponse, _) in ReadSegmentResponsesAsync(response, request, HlsPlaylist.SelectAudioVariant, ct).ConfigureAwait(false))
             {
-                var audio = TransportStream.ExtractAudio(segment);
+                var audio = TransportStream.ExtractAudio(await DownloadAsync(segResponse, MaxSegmentBytes, ct).ConfigureAwait(false));
                 if (!audio.IsEmpty) yield return audio;
             }
             yield break;
         }
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        var buffer = new byte[16 * 1024];
-        var offset = -1;
-        int size;
-        while ((size = await stream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        var buffer = new byte[32 * 1024];
+        var filled = 0;
+        var strippedId3 = false;
+        while (true)
         {
-            offset = offset < 0 ? TransportStream.GetId3Length(buffer.AsSpan(0, size)) : 0;
-            if (offset < size) yield return buffer.AsMemory(offset, size - offset);
+            var size = await stream.ReadAsync(buffer.AsMemory(filled), ct).ConfigureAwait(false);
+            filled += size;
+            if (!strippedId3)
+            {
+                if (size > 0 && filled < 16 * 1024 && buffer.AsSpan(0, filled).StartsWith("ID3"u8) &&
+                    TransportStream.GetId3Length(buffer.AsSpan(0, filled)) == 0)
+                    continue;
+                var id3 = TransportStream.GetId3Length(buffer.AsSpan(0, filled));
+                if (id3 > 0)
+                {
+                    filled -= id3;
+                    buffer.AsSpan(id3, filled).CopyTo(buffer);
+                }
+                strippedId3 = true;
+            }
+            if (filled == 0)
+            {
+                if (size == 0) break;
+                continue;
+            }
+            var adtsPrefix = filled >= 2 && buffer[0] == 0xFF && (buffer[1] & 0xF6) == 0xF0;
+            var count = size == 0 || !adtsPrefix ? filled : TransportStream.GetCompleteAdtsLength(buffer.AsSpan(0, filled));
+            if (count == 0)
+            {
+                if (filled < buffer.Length) continue;
+                count = filled;
+            }
+            yield return buffer.AsSpan(0, count).ToArray();
+            filled -= count;
+            if (filled > 0) buffer.AsSpan(count, filled).CopyTo(buffer);
+            if (size == 0) break;
         }
     }
 
@@ -60,12 +89,63 @@ internal static class HlsStreamReader
         [EnumeratorCancellation] CancellationToken ct)
     {
         using var response = await GetAsync(request.SourceUrl, request.Headers, ct).ConfigureAwait(false);
-        await foreach (var segment in ReadSegmentsAsync(response, request,
+        await foreach (var (segResponse, _) in ReadSegmentResponsesAsync(response, request,
             (text, uri) => HlsPlaylist.SelectVideoVariant(text, uri, maxHeight), ct).ConfigureAwait(false))
         {
+            var segment = await DownloadAsync(segResponse, MaxSegmentBytes, ct).ConfigureAwait(false);
             if (!TransportStream.IsMpegTs(segment)) throw new InvalidDataException("Expected an MPEG-TS video segment.");
             yield return segment;
         }
+    }
+
+    /// <summary>
+    /// Streams the first MPEG-TS segment in chunks so the encoder can emit its first keyframe while downloading,
+    /// then buffers subsequent segments so a paused player never trips a CDN read timeout.
+    /// </summary>
+    public static async Task CopyVideoAsync(MediaTranscodeRequest request, int maxHeight, Stream destination, CancellationToken ct)
+    {
+        using var response = await GetAsync(request.SourceUrl, request.Headers, ct).ConfigureAwait(false);
+        await foreach (var (segResponse, isFirst) in ReadSegmentResponsesAsync(response, request,
+            (text, uri) => HlsPlaylist.SelectVideoVariant(text, uri, maxHeight), ct).ConfigureAwait(false))
+        {
+            if (isFirst)
+            {
+                await StreamFirstTsSegmentAsync(segResponse, destination, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                var segment = await DownloadAsync(segResponse, MaxSegmentBytes, ct).ConfigureAwait(false);
+                if (!TransportStream.IsMpegTs(segment)) throw new InvalidDataException("Expected an MPEG-TS video segment.");
+                await destination.WriteAsync(segment, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task StreamFirstTsSegmentAsync(HttpResponseMessage response, Stream destination, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        await using var source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+        var buffer = new byte[32 * 1024];
+        var initial = 0;
+        while (initial < 376)
+        {
+            var read = await source.ReadAsync(buffer.AsMemory(initial), timeout.Token).ConfigureAwait(false);
+            if (read == 0) break;
+            initial += read;
+        }
+        if (!TransportStream.IsMpegTs(buffer.AsSpan(0, initial)))
+            throw new InvalidDataException("Expected an MPEG-TS video segment.");
+        long total = initial;
+        await destination.WriteAsync(buffer.AsMemory(0, initial), ct).ConfigureAwait(false);
+        int size;
+        while ((size = await source.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
+        {
+            total += size;
+            if (total > MaxSegmentBytes) throw new HttpRequestException("Segment exceeds maximum size.");
+            await destination.WriteAsync(buffer.AsMemory(0, size), ct).ConfigureAwait(false);
+        }
+        await destination.FlushAsync(ct).ConfigureAwait(false);
     }
 
     private static Uri FinalUri(HttpResponseMessage response, Uri requested) => response.RequestMessage?.RequestUri ?? requested;
@@ -89,7 +169,8 @@ internal static class HlsStreamReader
         return text;
     }
 
-    private static async IAsyncEnumerable<byte[]> ReadSegmentsAsync(HttpResponseMessage initial, MediaTranscodeRequest request,
+    private static async IAsyncEnumerable<(HttpResponseMessage Response, bool IsFirst)> ReadSegmentResponsesAsync(
+        HttpResponseMessage initial, MediaTranscodeRequest request,
         Func<string, Uri, Uri?> selectVariant, [EnumeratorCancellation] CancellationToken ct)
     {
         var uri = FinalUri(initial, request.SourceUrl);
@@ -137,7 +218,7 @@ internal static class HlsStreamReader
             foreach (var segment in first && !playlist.IsFinished ? pending.TakeLast(2) : pending)
             {
                 using var response = await GetSegmentAsync(segment, uri, request.Headers, ct).ConfigureAwait(false);
-                yield return await DownloadAsync(response, MaxSegmentBytes, ct).ConfigureAwait(false);
+                yield return (response, first);
                 first = false;
             }
 

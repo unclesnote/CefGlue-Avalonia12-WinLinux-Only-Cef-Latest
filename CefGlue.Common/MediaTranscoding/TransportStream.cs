@@ -18,6 +18,46 @@ internal static class TransportStream
     internal static bool IsMpegTs(ReadOnlySpan<byte> data) =>
         data.Length >= PacketSize && data[0] == 0x47 && (data.Length < 2 * PacketSize || data[PacketSize] == 0x47);
 
+    internal static bool IsAdts(ReadOnlySpan<byte> data) =>
+        TryGetAdtsFrameLength(data, out var length) &&
+        (length == data.Length || (data.Length > length + 1 && data[length] == 0xFF && (data[length + 1] & 0xF6) == 0xF0));
+
+    /// <summary>Byte length of all complete leading ADTS frames, or 0 if <paramref name="data"/> does not start with ADTS.</summary>
+    internal static int GetCompleteAdtsLength(ReadOnlySpan<byte> data)
+    {
+        if (!IsAdts(data)) return 0;
+        var offset = 0;
+        while (TryGetAdtsFrameLength(data[offset..], out var length)) offset += length;
+        return offset;
+    }
+
+    /// <summary>Returns up to the last <paramref name="maxFrames"/> complete ADTS frames for MDCT overlap priming.</summary>
+    internal static ReadOnlyMemory<byte> GetAdtsTail(ReadOnlyMemory<byte> data, int maxFrames = 6)
+    {
+        if (maxFrames <= 0 || !IsAdts(data.Span)) return default;
+        Span<int> starts = stackalloc int[maxFrames];
+        var span = data.Span;
+        int offset = 0, count = 0;
+        while (TryGetAdtsFrameLength(span[offset..], out var length))
+        {
+            starts[count % maxFrames] = offset;
+            count++;
+            offset += length;
+        }
+        if (count == 0) return default;
+        var first = starts[count <= maxFrames ? 0 : count % maxFrames];
+        return data.Slice(first, offset - first);
+    }
+
+    private static bool TryGetAdtsFrameLength(ReadOnlySpan<byte> data, out int length)
+    {
+        length = 0;
+        if (data.Length < 7 || data[0] != 0xFF || (data[1] & 0xF6) != 0xF0) return false;
+        var header = (data[1] & 1) != 0 ? 7 : 9;
+        length = (data[3] & 3) << 11 | data[4] << 3 | data[5] >> 5;
+        return length >= header && length <= data.Length;
+    }
+
     /// <summary>Length of all leading ID3v2 tags. HLS .aac segments start with one (RFC 8216).</summary>
     internal static int GetId3Length(ReadOnlySpan<byte> data)
     {

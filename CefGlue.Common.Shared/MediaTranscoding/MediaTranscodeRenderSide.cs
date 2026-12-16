@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -33,7 +33,7 @@ internal static class MediaTranscodeRenderSide
             token,
             audio = extraInfo!.GetBool(AudioExtraInfoKey),
             video = extraInfo.GetBool(VideoExtraInfoKey),
-            frames = extraInfo.GetBool(FramesExtraInfoKey),
+            frames = extraInfo.GetInt(FramesExtraInfoKey),
             path = StreamPath
         });
         Scripts[browser.Identifier] = $"{PlaybackScript.Value}({settings});";

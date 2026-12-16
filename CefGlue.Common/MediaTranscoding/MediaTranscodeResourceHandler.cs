@@ -108,7 +108,7 @@ internal sealed class MediaTranscodeResourceHandler : CefResourceHandler
         {
             // CEF can open the replacement source before cancellation of the previous
             // encoder has finished. Allow one short handoff without exceeding the cap.
-            ownsSlot = slots == null || await slots.WaitAsync(TimeSpan.FromMilliseconds(750), _cts.Token).ConfigureAwait(false);
+            ownsSlot = slots == null || await slots.WaitAsync(TimeSpan.FromMilliseconds(1200), _cts.Token).ConfigureAwait(false);
             if (ownsSlot)
             {
                 Active.TryAdd(this, kind);

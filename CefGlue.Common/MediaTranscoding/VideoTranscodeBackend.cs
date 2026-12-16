@@ -41,8 +41,7 @@ internal abstract class WebMVideoBackend(VideoQuality quality) : IMediaTranscode
             async (stdin, token) =>
             {
                 // Keep both tracks on the original timeline: the demuxer needs the presentation timestamps.
-                await foreach (var segment in HlsStreamReader.ReadVideoAsync(request, Profile.MaxInputHeight, token).ConfigureAwait(false))
-                    await stdin.WriteAsync(segment, token).ConfigureAwait(false);
+                await HlsStreamReader.CopyVideoAsync(request, Profile.MaxInputHeight, stdin, token).ConfigureAwait(false);
             },
             async (stdout, token) =>
             {
