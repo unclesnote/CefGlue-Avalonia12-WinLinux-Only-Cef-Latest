@@ -1,0 +1,13 @@
+commit: 3f4073da293f66b5b2d3ccdddba7ffe784e18f64
+subject: docs(media): document FFmpeg bundling and Windows latency/audio-popping analysis and fixes
+
+previous: 20261216_0335 (ba2d10d)
+commits since previous build: 8
+- 3f4073d 2026-12-17 [unclesnote] docs(media): document FFmpeg bundling and Windows latency/audio-popping analysis and fixes
+- accdee9 2026-12-17 [unclesnote] test(media): add unit and browser tests for ADTS splicing, per-kind preferences, and frame negotiation
+- 8fc4c40 2026-12-17 [unclesnote] fix(media): reduce Windows FFmpeg startup latency and fix Media Foundation audio popping
+- e0f2694 2026-12-17 [unclesnote] chore(ffmpeg): replace shell downloaders with cross-platform Python bundler
+- a0894c5 2026-12-16 [unclesnote] docs: move media transcoding usage into the public API section
+- bcfdddc 2026-12-16 [unclesnote] docs: describe media transcoding in the fork comparison and public API
+- afae523 2026-12-16 [unclesnote] chore(publish): list commits since the previous build in head.txt
+- 606b2a9 2026-12-16 [unclesnote] chore(nuget): add built 158.8127.108 packages 20261216_0335
