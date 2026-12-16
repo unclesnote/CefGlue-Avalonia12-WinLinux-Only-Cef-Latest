@@ -272,6 +272,22 @@ public class VideoBrowserTests : MediaBrowserTestBase
         Assert.AreEqual(1, decoder.Starts);
     }
 
+    [Test, Requires(MediaTool.Ffmpeg)]
+    public async Task FfmpegFirstWithFramesFallback_SkipsNegotiationRoundTrip()
+    {
+        var fallbackFrames = CreateSignal(new TaskCompletionSource());
+        await UseBackendsAsync(MediaBackendPreference.FfmpegThenOsCodec, fallbackFrames);
+        using var server = await StartServerAsync();
+        await LoadHttpUrlAsync(server.BaseUrl + "/page.html");
+        Assert.AreEqual("ok", await PlayAsync(
+            "h.on(Hls.Events.MANIFEST_PARSED, () => v.play()); h.loadSource('/master.m3u8'); h.attachMedia(v);",
+            "v.currentTime > 0.25 && v.videoWidth > 0 && v.webkitAudioDecodedByteCount > 0 && !v.srcObject && !v.src.includes('transport=')"));
+        Assert.Zero(fallbackFrames.Probes);
+        Assert.Zero(fallbackFrames.Starts);
+        await LoadHttpUrlAsync(server.BaseUrl + "/page.html?stop");
+        await AssertVideoReleased();
+    }
+
     [Test, Timeout(3_700_000), Explicit("Requires a live KBS 1 Radio video broadcast and network access.")]
     public async Task LiveKbs1Radio_SwitchToVideoAndBack()
     {

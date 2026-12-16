@@ -1,6 +1,8 @@
 #nullable enable
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -91,6 +93,24 @@ public class MediaTranscodeTests
             MediaTranscodeService.GetBackends(Options, MediaTranscodeKind.Audio, windows: true).Select(b => b.GetType()));
         CollectionAssert.AreEqual(new[] { typeof(GStreamerAudioBackend), typeof(FfmpegAudioBackend) },
             MediaTranscodeService.GetBackends(Options, MediaTranscodeKind.Audio, windows: false).Select(b => b.GetType()));
+    }
+
+    [Test]
+    public void PerKindPreference_OverridesGlobalPreference()
+    {
+        Options.Audio.Enabled = Options.Video.Enabled = true;
+        Options.Preference = MediaBackendPreference.OsCodecThenFfmpeg;
+        Options.Audio.Preference = MediaBackendPreference.FfmpegOnly;
+        Options.Video.Preference = MediaBackendPreference.FfmpegThenOsCodec;
+
+        CollectionAssert.AreEqual(new[] { typeof(FfmpegAudioBackend) },
+            MediaTranscodeService.GetBackends(Options, MediaTranscodeKind.Audio, windows: true).Select(b => b.GetType()));
+        CollectionAssert.AreEqual(new[] { typeof(FfmpegVideoBackend), typeof(MediaFoundationVideoBackend) },
+            MediaTranscodeService.GetBackends(Options, MediaTranscodeKind.Video, windows: true).Select(b => b.GetType()));
+
+        Options.Audio.Preference = null;
+        CollectionAssert.AreEqual(new[] { typeof(MediaFoundationAudioBackend), typeof(FfmpegAudioBackend) },
+            MediaTranscodeService.GetBackends(Options, MediaTranscodeKind.Audio, windows: true).Select(b => b.GetType()));
     }
 
     // ---- Request validation ----
@@ -416,6 +436,119 @@ public class MediaTranscodeTests
         Assert.Zero(TransportStream.GetId3Length([.. "ID3\x04\0\0"u8, 0, 0, 1, 0, 9]), "Truncated tag");
     }
 
+    [Test]
+    public async Task AdtsFrames_ExtractTailAndAlignDirectStreams()
+    {
+        static byte[] Frame(int payloadBytes, byte fill)
+        {
+            var len = 7 + payloadBytes;
+            var f = new byte[len];
+            Array.Fill(f, fill);
+            f[0] = 0xFF;
+            f[1] = 0xF1;
+            f[2] = 0x50;
+            f[3] = (byte)(0x80 | len >> 11 & 3);
+            f[4] = (byte)(len >> 3);
+            f[5] = (byte)((len & 7) << 5 | 0x1F);
+            f[6] = 0xFC;
+            return f;
+        }
+
+        var frames = Enumerable.Range(1, 10).Select(i => Frame(200 + i, (byte)i)).ToArray();
+        var stream = frames.SelectMany(f => f).ToArray();
+        Assert.True(TransportStream.IsAdts(stream));
+        Assert.AreEqual(stream.Length, TransportStream.GetCompleteAdtsLength([.. stream, 0xFF, 0xF1, 0x50]));
+        CollectionAssert.AreEqual(frames[^6..].SelectMany(f => f).ToArray(), TransportStream.GetAdtsTail(stream, 6).ToArray());
+        CollectionAssert.AreEqual(frames[0], TransportStream.GetAdtsTail(frames[0], 6).ToArray());
+        Assert.True(TransportStream.GetAdtsTail(new byte[] { 1, 2, 3, 4 }).IsEmpty);
+
+        var large = Enumerable.Range(0, 250).SelectMany(i => Frame(250, (byte)(i & 0x7F))).ToArray();
+        using var server = new LocalHttpServer(new() { ["/live.aac"] = ("audio/aac", MediaFixture.WithId3(large)) });
+        var rebuilt = new List<byte>();
+        var chunks = 0;
+        await foreach (var chunk in HlsStreamReader.ReadAudioAsync(new(server.Url("/live.aac"), NoHeaders), default))
+        {
+            chunks++;
+            Assert.True(TransportStream.IsAdts(chunk.Span));
+            Assert.AreEqual(chunk.Length, TransportStream.GetCompleteAdtsLength(chunk.Span));
+            rebuilt.AddRange(chunk.ToArray());
+        }
+        Assert.Greater(chunks, 1);
+        CollectionAssert.AreEqual(large, rebuilt);
+    }
+
+    [Test, Requires(MediaTool.Ffmpeg)]
+    public async Task AdtsOverlapSplicer_EliminatesSegmentBoundaryDiscontinuity()
+    {
+        var ffmpeg = MediaFixture.Ffmpeg.ResolveExecutablePath()!;
+        byte[] RunFfmpeg(string args, byte[]? input = null)
+        {
+            using var process = Process.Start(new ProcessStartInfo(ffmpeg, args)
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = input != null,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            })!;
+            process.BeginErrorReadLine();
+            if (input != null)
+            {
+                process.StandardInput.BaseStream.Write(input);
+                process.StandardInput.Close();
+            }
+            using var ms = new MemoryStream();
+            process.StandardOutput.BaseStream.CopyTo(ms);
+            process.WaitForExit();
+            Assert.Zero(process.ExitCode);
+            return ms.ToArray();
+        }
+
+        byte[] DecodeAdtsToPcm(byte[] adts) =>
+            RunFfmpeg("-nostdin -v error -f aac -i pipe:0 -f s16le -acodec pcm_s16le pipe:1", adts);
+
+        var fullAdts = RunFfmpeg("-nostdin -v error -f lavfi -i sine=frequency=440:sample_rate=48000 -t 1.6 -ac 2 -c:a aac -b:a 128k -f adts pipe:1");
+        var frameOffsets = new List<int>();
+        for (var pos = 0; pos + 7 <= fullAdts.Length;)
+        {
+            var len = (fullAdts[pos + 3] & 3) << 11 | fullAdts[pos + 4] << 3 | fullAdts[pos + 5] >> 5;
+            frameOffsets.Add(pos);
+            pos += len;
+        }
+        Assert.Greater(frameOffsets.Count, 60);
+        int s1 = frameOffsets[18], s2 = frameOffsets[36], s3 = frameOffsets[54];
+        ReadOnlyMemory<byte>[] segments = [fullAdts.AsMemory(0, s1), fullAdts.AsMemory(s1, s2 - s1),
+            fullAdts.AsMemory(s2, s3 - s2), fullAdts.AsMemory(s3)];
+
+        static int MaxSampleDiff(byte[] expected, byte[] actual)
+        {
+            Assert.AreEqual(expected.Length, actual.Length);
+            var max = 0;
+            for (var i = 0; i < expected.Length; i += 2)
+                max = Math.Max(max, Math.Abs(BinaryPrimitives.ReadInt16LittleEndian(expected.AsSpan(i)) -
+                    BinaryPrimitives.ReadInt16LittleEndian(actual.AsSpan(i))));
+            return max;
+        }
+
+        var reference = DecodeAdtsToPcm(fullAdts);
+        var naive = segments.SelectMany(seg => DecodeAdtsToPcm(seg.ToArray())).ToArray();
+        Assert.Greater(MaxSampleDiff(reference, naive), 2000,
+            "Per-segment decoder resets cause an MDCT waveform jump at every segment boundary.");
+
+        var splicer = new AdtsOverlapSplicer();
+        var scratch = new byte[16 * 1024];
+        using var splicedStream = new MemoryStream();
+        foreach (var seg in segments)
+        {
+            await splicer.DecodeAsync(seg, scratch,
+                data => new MemoryStream(DecodeAdtsToPcm(data)),
+                (reader, buf, _) => reader.Read(buf, 0, Math.Min(buf.Length, 4096)),
+                (pcm, ct) => splicedStream.WriteAsync(pcm, ct),
+                CancellationToken.None);
+        }
+        Assert.Zero(MaxSampleDiff(reference, splicedStream.ToArray()),
+            "Overlap-primed segment decode must be bit-exact with a continuous decoder.");
+    }
+
     // ---- FFmpeg lookup ----
 
     [Test]
@@ -493,7 +626,30 @@ public class MediaTranscodeTests
     public Task GStreamerAudio_IsLossless() => AssertLosslessAsync(new GStreamerAudioBackend());
 
     [Test, Requires(MediaTool.GStreamerAudio, MediaTool.Ffmpeg)]
-    public Task FfmpegAudio_IsLossless() => AssertLosslessAsync(new FfmpegAudioBackend(MediaFixture.Ffmpeg));
+    public async Task FfmpegAudio_IsLossless()
+    {
+        var backend = new FfmpegAudioBackend(MediaFixture.Ffmpeg);
+        await AssertLosslessAsync(backend);
+
+        // Non-ADTS input (e.g. WAV/MP3/fMP4) must cleanly fall back from piped ADTS mode to FFmpeg URL mode.
+        const int samples = 4410;
+        var wav = new byte[44 + samples * 2];
+        MediaFoundationAudioBackend.WavHeader(new(44100, 1)).CopyTo(wav, 0);
+        BinaryPrimitives.WriteInt32LittleEndian(wav.AsSpan(4), 36 + samples * 2);
+        BinaryPrimitives.WriteInt32LittleEndian(wav.AsSpan(40), samples * 2);
+        for (var i = 0; i < samples; i++)
+            BinaryPrimitives.WriteInt16LittleEndian(wav.AsSpan(44 + i * 2), (short)(12000 * Math.Sin(i * 2 * Math.PI * 440 / 44100)));
+
+        using var server = new LocalHttpServer(new() { ["/tone.wav"] = ("audio/wav", wav) });
+        using var output = new MemoryStream();
+        await backend.StreamAsync(new(server.Url("/tone.wav"), NoHeaders), output, CancellationToken.None);
+        var bytes = output.ToArray();
+        Assert.AreEqual("OggS", Encoding.ASCII.GetString(bytes, 0, 4));
+        var info = bytes.AsSpan().IndexOf("fLaC"u8) + 8;
+        Assert.AreEqual(44100, bytes[info + 10] << 12 | bytes[info + 11] << 4 | bytes[info + 12] >> 4);
+        Assert.AreEqual(1, (bytes[info + 12] >> 1 & 7) + 1);
+        Assert.Zero(MediaProcess.ActiveCount);
+    }
 
     private static async Task AssertLosslessAsync(IMediaTranscodeBackend backend)
     {
